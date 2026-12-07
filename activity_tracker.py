@@ -185,7 +185,18 @@ def run_status_message(new_event_count):
     return "No new activity found in this run."
 
 
-def write_digest(run_time, status_message):
+def format_activity(item):
+    kind = "PR" if item.get("pull_request") else "Issue"
+    actor = f" by @{item['actor']}" if item.get("actor") else ""
+    title = item.get("title", "").replace("[", "\\[").replace("]", "\\]")
+    link = item.get("url") or ""
+    return (
+        f"- **{item['type']}** {kind} [#{item['number']}: {title}]({link})"
+        f"{actor}"
+    )
+
+
+def write_digest(run_time, status_message, new_records):
     records = []
     if ACTIVITY_FILE.exists():
         with ACTIVITY_FILE.open(encoding="utf-8") as stream:
@@ -204,20 +215,26 @@ def write_digest(run_time, status_message):
         "",
         f"Latest run: {iso_utc(run_time)} — {status_message}",
         "",
+        "## Activity added by latest run",
+        "",
     ]
+    if new_records:
+        by_repo = {}
+        for item in new_records:
+            by_repo.setdefault(item.get("repo", "unknown repository"), []).append(item)
+        for repo, items in sorted(by_repo.items()):
+            lines.extend([f"### {repo}", ""])
+            for item in sorted(items, key=lambda entry: (entry.get("timestamp", ""), entry.get("number", 0))):
+                lines.append(format_activity(item))
+            lines.append("")
+    else:
+        lines.extend(["No new lifecycle activity was added by this run.", ""])
     if not grouped:
         lines.extend(["No lifecycle events recorded yet.", ""])
     for day, items in grouped.items():
         lines.extend([f"## {day}", ""])
         for item in items:
-            kind = "PR" if item.get("pull_request") else "Issue"
-            actor = f" by @{item['actor']}" if item.get("actor") else ""
-            title = item.get("title", "").replace("[", "\\[").replace("]", "\\]")
-            link = item.get("url") or ""
-            lines.append(
-                f"- **{item['type']}** {kind} [#{item['number']}: {title}]({link}) "
-                f"in {item['repo']}{actor}"
-            )
+            lines.append(f"{format_activity(item)} in {item['repo']}")
         lines.append("")
     DIGEST_FILE.write_text("\n".join(lines), encoding="utf-8")
 
@@ -260,7 +277,7 @@ def main():
             for item in new_records:
                 stream.write(json.dumps(item, sort_keys=True, ensure_ascii=False) + "\n")
     status_message = run_status_message(len(new_records))
-    write_digest(now, status_message)
+    write_digest(now, status_message, new_records)
     save_state({
         "last_success_utc": iso_utc(now),
         "last_run_message": status_message,
