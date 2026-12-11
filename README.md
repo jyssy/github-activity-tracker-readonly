@@ -1,6 +1,6 @@
 # GitHub Activity Tracker (read-only)
 
-A local macOS LaunchAgent collects pull request and issue lifecycle events from the configured GitHub repositories each weekday at 7:00 a.m. local time. It uses `gh api` for read-only requests. The tracked source lives in this repository; the LaunchAgent runs a deployed copy under `~/Library/Application Support/GitHubActivityTracker/` so macOS privacy controls for `Documents` do not block Python from reading the script. Runtime data and logs are written under that deployed directory's `data/` folder.
+A local macOS LaunchAgent collects pull request and issue lifecycle events from the configured GitHub repositories each weekday at 8:00, 9:00, and 11:00 a.m. local time. The later runs provide retry opportunities if an earlier run fails or is missed. Each scheduled time invokes the collector, even if an earlier run succeeded; incremental state and event deduplication prevent duplicate records. It uses `gh api` for read-only requests. The tracked source lives in this repository; the LaunchAgent runs a deployed copy under `~/Library/Application Support/GitHubActivityTracker/` so macOS privacy controls for `Documents` do not block Python from reading the script. Runtime data and logs are written under that deployed directory's `data/` folder.
 
 ## Files
 
@@ -33,4 +33,4 @@ Load it again: launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.acces
 
 Run the deployed copy once manually: `/usr/bin/python3 "$HOME/Library/Application Support/GitHubActivityTracker/activity_tracker.py"`
 
-Edit the tracked `repos.txt` to change the repository list, then copy it to the deployed directory. When changing collector code, update the tracked script and copy it to the deployed directory. The plist runs the deployed copy on weekdays only; it does not run immediately when loaded.
+Edit the tracked `repos.txt` to change the repository list, then copy it to the deployed directory. When changing collector code, update the tracked script and copy it to the deployed directory. The plist runs the deployed copy at 8:00, 9:00, and 11:00 a.m. weekdays; it does not run immediately when loaded. Copy the updated plist into `~/Library/LaunchAgents/` and reload it separately for schedule changes to take effect.
